@@ -35,7 +35,9 @@ def load_gitlab_project(
         backup_directory (str, optional): Where to clone the CATMA project. Defaults to './'.
 
     Raises:
-        Exception: If no CATMA project with the given name could be found.
+        IndexError: If retrieval of the project fails.
+        ValueError: If multiple projects with the given name are found.
+        FileNotFoundError: If no project with the given name is found.
 
     Returns:
         str: The GitLab project name.
@@ -46,9 +48,19 @@ def load_gitlab_project(
     )
 
     try:
+        gl_projects = gl.projects.list(search=project_name)
+        gl_projects = [p for p in gl_projects]
+        found_projects_str = "\n".join([f"{p.name}" for p in gl_projects])
+        if len(gl_projects) < 1:
+            raise FileNotFoundError(f"Couldn't find the given CATMA project! Possible projects are: \n{found_projects_str}")
+        elif len(gl_projects) > 1:
+            raise ValueError(f"Found multiple CATMA projects with the given name! Please specify the project name more precisely. Found projects are: \n{found_projects_str}")
+        print(f'Found {len(gl_projects)} project(s). Selecting the first. Found projects are: \n{found_projects_str}')
         gitlab_project_id = gl.projects.list(search=project_name)[0].id
+        print(f'Gitlab project ID is "{gitlab_project_id}" for the project "{gl_projects[0].name}"')
     except IndexError:
-        raise Exception("Couldn't find the given CATMA project!")
+        raise IndexError("A problem occurred while trying to find the project. Possible projects are: \n" \
+                        + "\n".join([f"{p.name}" for p in gl.projects.list()]))
 
     gitlab_project = gl.projects.get(id=gitlab_project_id)
 
